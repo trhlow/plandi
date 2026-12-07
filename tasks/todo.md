@@ -246,11 +246,17 @@ Lệnh kiểm tra chung:
 **Files:** `V4__fund.sql`, `fund/FundAccess.java`, `fund/FundQuery.java`, `fund/internal/*`, test
 **Scope:** M.
 
-### Task 14: Quỹ Cặp đôi + link mời
+### Task 14: Quỹ Cặp đôi + link mời ✅
 **Description:** Tạo bảng `fund_invite`, lưu token dưới dạng hash, thời gian dùng bean `Clock`. Làm các endpoint tạo quỹ Cặp đôi, tạo và thu hồi link, xem lời mời, chấp nhận lời mời, cùng bảng mã lỗi. Mỗi tài khoản tạo tối đa 10 link/ngày.
 
 **Acceptance criteria:**
-- [ ] Test fund #2–#5, #10, #12 xanh, và test #6 mở rộng cho các endpoint mới.
+- [x] Test fund #2–#5, #10, #12 xanh, và test #6 mở rộng cho các endpoint mới.
+
+**Done 07/12/2026:**
+- Link mời có dạng `/#/moi/<token>` (spec đã sửa): web điều hướng bằng hash, và phần sau `#` không gửi lên server nên token không vào log.
+- Chấp nhận link khóa dòng `fund_invite` (`FOR UPDATE`). Đã thử bỏ khóa: test #12 đỏ (cả hai cùng vào).
+- `GET /invites/{token}` trả 404/410 giống khi chấp nhận, để web báo lỗi ngay khi mở link.
+- Bean `Clock` đặt ở `PlandiApplication`; test dùng `MutableClock` để tua 7 ngày.
 
 **Verification:** `./mvnw verify`.
 **Dependencies:** Task 13.
