@@ -1,6 +1,7 @@
 package com.plandi.fund;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,6 +18,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -33,12 +35,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class CoupleFundTest {
 
     @TestConfiguration
@@ -64,6 +69,9 @@ class CoupleFundTest {
 
     @Autowired
     FundQuery fundQuery;
+
+    @Autowired
+    ApplicationEvents events;
 
     record User(long id, Cookie session) {}
 
@@ -358,5 +366,113 @@ class CoupleFundTest {
                         b.id(),
                         b.id()))
                 .isZero();
+    }
+
+    ResultActions leave(User user, long fundId) throws Exception {
+        return mvc.perform(
+                post("/api/v1/funds/" + fundId + "/leave").with(csrf()).cookie(user.session()));
+    }
+
+    Couple together(User a, User b) throws Exception {
+        Couple couple = createCouple(a);
+        accept(b, couple.token()).andExpect(status().isOk());
+        return couple;
+    }
+
+    // fund #7
+    @Test
+    void leavingClosesTheFundForBoth() throws Exception {
+        User a = register();
+        User b = register();
+        Couple couple = together(a, b);
+
+        leave(b, couple.fundId()).andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT status FROM fund WHERE id = ?", String.class, couple.fundId()))
+                .isEqualTo("CLOSED");
+        assertThat(events.stream(FundClosed.class))
+                .containsExactly(new FundClosed(couple.fundId(), List.of(a.id(), b.id())));
+        for (User user : List.of(a, b)) {
+            assertThatThrownBy(() -> fundAccess.requireMember(user.id(), couple.fundId()))
+                    .isInstanceOf(FundNotFoundException.class);
+            fundAccess.requireArchiveAccess(user.id(), couple.fundId());
+            mvc.perform(get("/api/v1/funds").cookie(user.session()))
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].kind").value("PERSONAL"));
+        }
+        leave(a, couple.fundId()).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void leavingRevokesTheOpenLinkAndOutsidersHaveNoArchiveAccess() throws Exception {
+        User a = register();
+        User b = register();
+        Couple couple = createCouple(a);
+
+        leave(a, couple.fundId()).andExpect(status().isNoContent());
+
+        accept(b, couple.token())
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("INVITE_REVOKED"));
+        assertThatThrownBy(() -> fundAccess.requireArchiveAccess(b.id(), couple.fundId()))
+                .isInstanceOf(FundNotFoundException.class);
+        long personalOfA = fundQuery.personalFundOf(a.id());
+        assertThatThrownBy(() -> fundAccess.requireArchiveAccess(a.id(), personalOfA))
+                .isInstanceOf(FundNotFoundException.class);
+    }
+
+    // fund #8
+    @Test
+    void afterLeavingBothCanStartANewCoupleFund() throws Exception {
+        User a = register();
+        User b = register();
+        Couple old = together(a, b);
+        leave(a, old.fundId()).andExpect(status().isNoContent());
+
+        Couple again = together(b, a);
+
+        assertThat(again.fundId()).isNotEqualTo(old.fundId());
+        assertThat(fundQuery.activeMemberIds(again.fundId())).containsExactly(b.id(), a.id());
+    }
+
+    // privacy #6 khi người bị xóa đang ở quỹ Cặp đôi: quỹ đóng, người yêu giữ lưu trữ, không còn dòng nào của người bị
+    // xóa
+    @Test
+    void deletingAnAccountInACoupleFundClosesItAndLeavesNoRows() throws Exception {
+        User a = register();
+        User b = register();
+        withClosedCoupleFunds(a);
+        Couple couple = together(a, b);
+
+        mvc.perform(delete("/api/v1/me")
+                        .with(csrf())
+                        .cookie(a.session())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"matkhau-123\"}"))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT status FROM fund WHERE id = ?", String.class, couple.fundId()))
+                .isEqualTo("CLOSED");
+        fundAccess.requireArchiveAccess(b.id(), couple.fundId());
+        for (Map<String, Object> column :
+                jdbc.queryForList("SELECT table_name, column_name FROM information_schema.columns"
+                        + " WHERE table_schema = 'public' AND column_name LIKE '%account_id'")) {
+            assertThat(jdbc.queryForObject(
+                            "SELECT count(*) FROM \"%s\" WHERE \"%s\" = ?"
+                                    .formatted(column.get("table_name"), column.get("column_name")),
+                            Integer.class,
+                            a.id()))
+                    .as("%s.%s", column.get("table_name"), column.get("column_name"))
+                    .isZero();
+        }
+    }
+
+    // Hai quỹ Cặp đôi đã đóng: một quỹ vào bằng link của người khác, một quỹ tự tạo link rồi rời khi chưa ai vào.
+    void withClosedCoupleFunds(User user) throws Exception {
+        User other = register();
+        Couple old = together(other, user);
+        leave(user, old.fundId()).andExpect(status().isNoContent());
+        Couple mine = createCouple(user);
+        leave(user, mine.fundId()).andExpect(status().isNoContent());
     }
 }

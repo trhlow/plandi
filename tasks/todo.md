@@ -263,11 +263,16 @@ Lệnh kiểm tra chung:
 **Files:** `V5__fund_invite.sql`, `fund/internal/InviteService.java`, `fund/internal/InviteController.java`, test
 **Scope:** M. Dùng skill `security-and-hardening`.
 
-### Task 15: Rời quỹ
+### Task 15: Rời quỹ ✅
 **Description:** Luồng rời quỹ trong một transaction. Phát event `FundClosed` và `FundDeleted`. Làm `requireArchiveAccess`. Handler xóa dữ liệu chạy luồng rời quỹ trước khi xóa.
 
 **Acceptance criteria:**
-- [ ] Test fund #7, #8 xanh. Test quét của privacy (#6) vẫn xanh khi người bị xóa đang ở quỹ Cặp đôi.
+- [x] Test fund #7, #8 xanh. Test quét của privacy (#6) vẫn xanh khi người bị xóa đang ở quỹ Cặp đôi.
+
+**Done 07/12/2026:**
+- Rời quỹ khóa dòng `fund` trước rồi mới kiểm tra quyền: hai người cùng bấm rời thì người sau nhận 404, không phát `FundClosed` lần hai.
+- Xóa tài khoản đóng quỹ Cặp đôi trước; quỹ còn dòng thành viên cũ của người yêu thì giữ làm lưu trữ của họ. Đã thử bỏ bước này: test xóa đỏ.
+- Web chưa có cách biết "quỹ vừa đóng" để hiện banner; Task 16 quyết định (ví dụ web nhớ id quỹ chung, thấy nó biến khỏi `GET /funds` thì hiện banner).
 
 **Verification:** `./mvnw verify`.
 **Dependencies:** Task 14.

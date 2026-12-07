@@ -21,4 +21,15 @@ public class FundAccess {
             throw new FundNotFoundException();
         }
     }
+
+    /**
+     * Người gọi là thành viên cũ của một quỹ đã đóng; nếu không thì 404. Chỉ cho đọc phần do chính người đó ghi, việc lọc là
+     * của module gọi.
+     */
+    @Transactional(readOnly = true)
+    public void requireArchiveAccess(long accountId, long fundId) {
+        if (!funds.isFormerMemberOfClosed(accountId, fundId)) {
+            throw new FundNotFoundException();
+        }
+    }
 }

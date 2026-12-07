@@ -7,12 +7,11 @@ import com.plandi.fund.FundNotFoundException;
 import com.plandi.fund.internal.FundStore.Kind;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
-import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -23,12 +22,19 @@ class FundController {
     private final FundAccess fundAccess;
     private final CurrentAccount currentAccount;
     private final AccountService accounts;
+    private final LeaveService leaveService;
 
-    FundController(FundStore funds, FundAccess fundAccess, CurrentAccount currentAccount, AccountService accounts) {
+    FundController(
+            FundStore funds,
+            FundAccess fundAccess,
+            CurrentAccount currentAccount,
+            AccountService accounts,
+            LeaveService leaveService) {
         this.funds = funds;
         this.fundAccess = fundAccess;
         this.currentAccount = currentAccount;
         this.accounts = accounts;
+        this.leaveService = leaveService;
     }
 
     /** {@code partnerDisplayName} chỉ có ở quỹ Cặp đôi đã đủ hai người. */
@@ -60,16 +66,9 @@ class FundController {
                 fund.id(), fund.kind(), fund.status(), funds.activeMemberIds(id).size());
     }
 
-    // Rời quỹ Cặp đôi (luồng chia tay) làm ở Task 15; quỹ Cá nhân không bao giờ rời được.
     @PostMapping("/{id}/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     void leave(@PathVariable long id) {
-        fundAccess.requireMember(currentAccount.id(), id);
-        if (funds.find(id).orElseThrow(FundNotFoundException::new).kind() == Kind.PERSONAL) {
-            throw new ErrorResponseException(
-                    HttpStatus.BAD_REQUEST,
-                    ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Ngân sách cá nhân không rời được."),
-                    null);
-        }
-        throw new ErrorResponseException(HttpStatus.NOT_IMPLEMENTED);
+        leaveService.leave(currentAccount.id(), id);
     }
 }

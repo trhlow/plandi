@@ -60,6 +60,35 @@ public class FundStore {
                 .single();
     }
 
+    public boolean isFormerMemberOfClosed(long accountId, long fundId) {
+        return jdbc.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM fund_member m JOIN fund f ON f.id = m.fund_id
+                            WHERE m.fund_id = :fundId AND m.account_id = :accountId AND f.status = 'CLOSED')
+                        """)
+                .param("fundId", fundId)
+                .param("accountId", accountId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Đặt {@code left_at} cho mọi thành viên còn lại và đóng quỹ; trả về id các thành viên vừa rời. */
+    public List<Long> close(long fundId, Instant now) {
+        List<Long> formerMembers = jdbc.sql("""
+                        UPDATE fund_member SET left_at = :now
+                        WHERE fund_id = :fundId AND left_at IS NULL RETURNING account_id
+                        """)
+                .param("fundId", fundId)
+                .param("now", Timestamp.from(now))
+                .query(Long.class)
+                .list();
+        jdbc.sql("UPDATE fund SET status = 'CLOSED', closed_at = :now WHERE id = :fundId")
+                .param("fundId", fundId)
+                .param("now", Timestamp.from(now))
+                .update();
+        return formerMembers;
+    }
+
     public Optional<FundRow> find(long fundId) {
         return jdbc.sql("SELECT id, kind, status FROM fund WHERE id = :id")
                 .param("id", fundId)
