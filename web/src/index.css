@@ -506,3 +506,72 @@ p {
   place-items: center;
   text-decoration: none;
 }
+
+/* ---- Ngân sách chung (Figma 09–14) ---- */
+.choice {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  background: var(--color-brand-soft);
+  border: 2px solid var(--color-brand);
+  padding: 15px;
+}
+
+.choice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.choice input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--color-brand);
+}
+
+.link-box {
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  gap: 4px;
+}
+
+.link-url {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.center-self {
+  align-self: center;
+}
+
+.avatar-pending {
+  background: var(--color-background);
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.card-placeholder {
+  border: 1px dashed var(--color-border);
+}
+
+.banner {
+  border: 1px solid var(--color-brand-tint);
+}
+
+.bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--color-text-muted);
+}

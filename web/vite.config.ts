@@ -32,7 +32,8 @@ export default defineConfig({
   ],
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
+      // Giữ Host là localhost:5173 để backend dựng link mời trỏ về dev server, không phải cổng 8080.
+      '/api': { target: 'http://localhost:8080', changeOrigin: false },
     },
   },
 })

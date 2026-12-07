@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../../lib/api'
 import { fetchAreas, locateNearestArea, type Area } from '../../lib/areas'
-import { navigate } from '../../lib/router'
+import { navigate, rememberReturn, takeReturn } from '../../lib/router'
 import { useSession, type Me } from '../../lib/useSession'
 import { emailError, passwordError } from '../../lib/validation'
 import { Button, Field, SelectField } from '../../ui/controls'
@@ -55,6 +55,8 @@ export function RegisterPage() {
     setError(null)
     try {
       setMe(await api.post<Me>('/auth/register', { ...form, email: form.email.trim() }))
+      // Sau màn Đồng ý: về lời mời đang mở dở, nếu không thì sang Chọn chế độ.
+      rememberReturn(takeReturn() ?? '/chon-che-do')
       navigate('/dong-y')
     } catch (err) {
       setError(

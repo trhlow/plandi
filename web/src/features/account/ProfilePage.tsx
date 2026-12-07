@@ -72,6 +72,7 @@ export function ProfilePage({ me }: { me: Me }) {
         </form>
       </Card>
       <nav className="list" aria-label="Cài đặt">
+        <Row to="/ngan-sach-chung">Ngân sách chung</Row>
         <Row to="/doi-mat-khau">Đổi mật khẩu</Row>
         <Row to="/quyen-rieng-tu">Quyền riêng tư</Row>
         <Row to="/dieu-khoan">Điều khoản và Chính sách</Row>
