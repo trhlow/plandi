@@ -280,6 +280,8 @@ Lệnh kiểm tra chung:
 **Scope:** S.
 
 ### Task 16: Web: ngân sách chung
+
+**Tiến độ 07/12/2026:** thiết kế Figma đã duyệt (khung 09–14 trong [Plandi — Thiết kế web](https://www.figma.com/design/Nc90J249lp3q8UkgHrptND?node-id=11-130)); code xong, đã thử trên trình duyệt với backend local: A tạo ngân sách chung → B chưa có tài khoản mở link → đăng ký → đồng ý → lời mời → vào (5 màn hình); A rời → B thấy banner; link đã dùng ra màn 11b; tự rời thì không có banner. Banner dựa vào localStorage (web nhớ id ngân sách chung), đổi máy thì không thấy. Còn: hai tiêu chí bên dưới trên hai điện thoại thật qua staging, kể cả link `#/moi/...` gửi qua Zalo.
 **Description:** Làm các màn hình chọn chế độ, chia sẻ link (Web Share API và nút sao chép), nhận lời mời (chưa đăng nhập thì chuyển đi đăng ký hoặc đăng nhập rồi quay lại), ngân sách chung, hộp xác nhận rời quỹ và banner "đã đóng". Giao diện không dùng chữ "quỹ".
 
 **Acceptance criteria:**

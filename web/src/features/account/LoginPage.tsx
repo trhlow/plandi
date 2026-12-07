@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, ApiError } from '../../lib/api'
-import { navigate } from '../../lib/router'
+import { navigate, takeReturn } from '../../lib/router'
 import { useSession } from '../../lib/useSession'
 import { Button, Field } from '../../ui/controls'
 import { ErrorNotice, Intro, Link, Screen } from '../../ui/layout'
@@ -19,7 +19,7 @@ export function LoginPage() {
     try {
       await api.post('/auth/login', { email: email.trim(), password })
       await refresh()
-      navigate('/')
+      navigate(takeReturn() ?? '/')
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0
       setError(

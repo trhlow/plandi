@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { navigate } from '../../lib/router'
+import { navigate, takeReturn } from '../../lib/router'
 import { Button, ToggleRow } from '../../ui/controls'
 import { ErrorNotice, Link, Screen } from '../../ui/layout'
 import { fetchConsents, OPTIONAL_PURPOSES, saveConsent, type Consents, type Purpose } from './consents'
@@ -33,7 +33,7 @@ export function ConsentPage() {
       for (const { purpose } of OPTIONAL_PURPOSES) {
         if (choices[purpose] !== loaded.consents[purpose]) await saveConsent(purpose, !!choices[purpose])
       }
-      navigate('/')
+      navigate(takeReturn() ?? '/')
     } catch {
       setError('Chưa lưu được. Thử lại sau.')
     } finally {
