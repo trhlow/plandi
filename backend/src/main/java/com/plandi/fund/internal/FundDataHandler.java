@@ -11,10 +11,12 @@ import org.springframework.stereotype.Component;
 class FundDataHandler implements PersonalDataHandler {
 
     private final FundStore funds;
+    private final LeaveService leaveService;
     private final ApplicationEventPublisher events;
 
-    FundDataHandler(FundStore funds, ApplicationEventPublisher events) {
+    FundDataHandler(FundStore funds, LeaveService leaveService, ApplicationEventPublisher events) {
         this.funds = funds;
+        this.leaveService = leaveService;
         this.events = events;
     }
 
@@ -31,9 +33,11 @@ class FundDataHandler implements PersonalDataHandler {
         return new FundExport(funds.membershipsOf(accountId), funds.invitesCreatedBy(accountId));
     }
 
-    // shortcut: chưa có luồng rời quỹ Cặp đôi, nên người yêu còn lại một mình trong quỹ ACTIVE; Task 15 thêm bước đó.
+    // Quỹ Cặp đôi đóng trước (như khi bấm rời); quỹ còn dòng thành viên cũ của người yêu thì giữ lại làm lưu trữ của
+    // họ.
     @Override
     public void delete(long accountId) {
+        leaveService.leaveCoupleFundOf(accountId);
         List<Long> fundIds = funds.fundIdsOf(accountId);
         funds.deleteInvitesOf(accountId);
         funds.deleteMemberships(accountId);
