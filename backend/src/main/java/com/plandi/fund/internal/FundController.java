@@ -1,5 +1,6 @@
 package com.plandi.fund.internal;
 
+import com.plandi.account.AccountService;
 import com.plandi.account.CurrentAccount;
 import com.plandi.fund.FundAccess;
 import com.plandi.fund.FundNotFoundException;
@@ -21,22 +22,34 @@ class FundController {
     private final FundStore funds;
     private final FundAccess fundAccess;
     private final CurrentAccount currentAccount;
+    private final AccountService accounts;
 
-    FundController(FundStore funds, FundAccess fundAccess, CurrentAccount currentAccount) {
+    FundController(FundStore funds, FundAccess fundAccess, CurrentAccount currentAccount, AccountService accounts) {
         this.funds = funds;
         this.fundAccess = fundAccess;
         this.currentAccount = currentAccount;
+        this.accounts = accounts;
     }
 
-    record FundSummary(long id, Kind kind, int memberCount) {}
+    /** {@code partnerDisplayName} chỉ có ở quỹ Cặp đôi đã đủ hai người. */
+    record FundSummary(long id, Kind kind, int memberCount, String partnerDisplayName) {}
 
     record FundDetail(long id, Kind kind, String status, int memberCount) {}
 
     @GetMapping
     List<FundSummary> mine() {
-        return funds.activeFundsOf(currentAccount.id()).stream()
-                .map(f -> new FundSummary(f.id(), f.kind(), f.memberCount()))
+        long me = currentAccount.id();
+        return funds.activeFundsOf(me).stream()
+                .map(f -> new FundSummary(f.id(), f.kind(), f.memberCount(), partnerName(f.id(), me)))
                 .toList();
+    }
+
+    private String partnerName(long fundId, long me) {
+        return funds.activeMemberIds(fundId).stream()
+                .filter(id -> id != me)
+                .findFirst()
+                .map(id -> accounts.find(id).displayName())
+                .orElse(null);
     }
 
     @GetMapping("/{id}")

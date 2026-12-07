@@ -23,16 +23,19 @@ class FundDataHandler implements PersonalDataHandler {
         return "funds";
     }
 
+    record FundExport(List<FundStore.Membership> memberships, List<FundStore.InviteExport> invitesCreated) {}
+
     // Không xuất id hay tên người yêu: đó là dữ liệu của người kia.
     @Override
     public Object export(long accountId) {
-        return funds.membershipsOf(accountId);
+        return new FundExport(funds.membershipsOf(accountId), funds.invitesCreatedBy(accountId));
     }
 
-    // shortcut: chưa có quỹ Cặp đôi (Task 14), nên chưa chạy luồng rời quỹ trước khi xóa; Task 15 thêm bước đó.
+    // shortcut: chưa có luồng rời quỹ Cặp đôi, nên người yêu còn lại một mình trong quỹ ACTIVE; Task 15 thêm bước đó.
     @Override
     public void delete(long accountId) {
         List<Long> fundIds = funds.fundIdsOf(accountId);
+        funds.deleteInvitesOf(accountId);
         funds.deleteMemberships(accountId);
         for (long emptyFund : funds.withoutMembers(fundIds)) {
             events.publishEvent(new FundDeleted(emptyFund));

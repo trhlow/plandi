@@ -38,9 +38,9 @@ Chọn "Cặp đôi" ──▶ quỹ COUPLE ACTIVE (1 thành viên) + link mời
 | GET | `/api/v1/funds` | — | quỹ đang hoạt động của người gọi: `id, kind, memberCount, partnerDisplayName?` |
 | GET | `/api/v1/funds/{id}` | — | chi tiết quỹ; người ngoài quỹ nhận 404 |
 | POST | `/api/v1/funds/couple` | — | 201 `fundId, inviteUrl, expiresAt`; 409 `ALREADY_IN_COUPLE` |
-| POST | `/api/v1/funds/{id}/invites` | — | 201 link mới, link cũ bị thu hồi; 409 `FUND_FULL` |
+| POST | `/api/v1/funds/{id}/invites` | — | 201 `inviteUrl, expiresAt`, link cũ bị thu hồi; 409 `FUND_FULL`; quỹ PERSONAL trả 400 |
 | DELETE | `/api/v1/funds/{id}/invites` | — | 204, thu hồi link đang có |
-| GET | `/api/v1/invites/{token}` | — | cần đăng nhập; `inviterDisplayName, expiresAt` |
+| GET | `/api/v1/invites/{token}` | — | cần đăng nhập; `inviterDisplayName, expiresAt`; 404/410 như khi chấp nhận |
 | POST | `/api/v1/invites/{token}/accept` | — | 200 `fundId`; xem bảng lỗi |
 | POST | `/api/v1/funds/{id}/leave` | — | 204; quỹ PERSONAL trả 400 |
 
@@ -99,8 +99,8 @@ CREATE TABLE fund_invite (
 );
 ```
 
-- **Token mời:** 32 byte ngẫu nhiên, mã hóa base64url, chỉ nằm trong URL. Link có dạng `https://<domain>/moi/<token>`.
-- **Số link mời:** mỗi quỹ chỉ có một link còn hiệu lực. Tạo link mới thì link cũ bị thu hồi. Mỗi tài khoản tạo tối đa 10 link/ngày.
+- **Token mời:** 32 byte ngẫu nhiên, mã hóa base64url, chỉ nằm trong URL. Link có dạng `https://<domain>/#/moi/<token>`: web điều hướng bằng hash, và phần sau `#` không bao giờ gửi lên server nên token không nằm trong log của Cloudflare hay Tomcat. (Sửa ngày 07/12/2026 ở Task 14.)
+- **Số link mời:** mỗi quỹ chỉ có một link còn hiệu lực. Tạo link mới thì link cũ bị thu hồi. Mỗi tài khoản tạo tối đa 10 link/ngày (tính cả link sinh khi tạo quỹ Cặp đôi), quá thì 429.
 - **Thời gian:** dùng một bean `java.time.Clock` để test được trường hợp hết hạn.
 
 ## Rời quỹ (luồng chia tay)

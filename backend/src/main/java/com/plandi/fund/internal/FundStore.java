@@ -1,5 +1,6 @@
 package com.plandi.fund.internal;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -142,6 +143,97 @@ public class FundStore {
     }
 
     public void deleteFund(long fundId) {
+        jdbc.sql("DELETE FROM fund_invite WHERE fund_id = :id")
+                .param("id", fundId)
+                .update();
         jdbc.sql("DELETE FROM fund WHERE id = :id").param("id", fundId).update();
+    }
+
+    /** Khóa dòng quỹ đến hết transaction, để hai thao tác cùng lúc trên một quỹ chạy lần lượt. */
+    public Optional<FundRow> lock(long fundId) {
+        return jdbc.sql("SELECT id, kind, status FROM fund WHERE id = :id FOR UPDATE")
+                .param("id", fundId)
+                .query((rs, i) ->
+                        new FundRow(rs.getLong("id"), Kind.valueOf(rs.getString("kind")), rs.getString("status")))
+                .optional();
+    }
+
+    public record InviteRow(
+            long id, long fundId, long createdBy, Instant expiresAt, Instant usedAt, Instant revokedAt) {}
+
+    public record InviteExport(Instant createdAt, Instant expiresAt, Instant usedAt, Instant revokedAt) {}
+
+    public void createInvite(long fundId, String tokenHash, long createdBy, Instant createdAt, Instant expiresAt) {
+        jdbc.sql("""
+                        INSERT INTO fund_invite (fund_id, token_hash, created_by_account_id, created_at, expires_at)
+                        VALUES (:fundId, :tokenHash, :createdBy, :createdAt, :expiresAt)
+                        """)
+                .param("fundId", fundId)
+                .param("tokenHash", tokenHash)
+                .param("createdBy", createdBy)
+                .param("createdAt", Timestamp.from(createdAt))
+                .param("expiresAt", Timestamp.from(expiresAt))
+                .update();
+    }
+
+    /** Thu hồi link chưa dùng, chưa bị thu hồi của quỹ (kể cả link đã hết hạn, cho gọn). */
+    public void revokeOpenInvites(long fundId, Instant now) {
+        jdbc.sql("""
+                        UPDATE fund_invite SET revoked_at = :now
+                        WHERE fund_id = :fundId AND used_at IS NULL AND revoked_at IS NULL
+                        """).param("fundId", fundId).param("now", Timestamp.from(now)).update();
+    }
+
+    /** Khóa dòng link đến hết transaction: hai người cùng chấp nhận một link thì người sau thấy link đã dùng. */
+    public Optional<InviteRow> lockInvite(String tokenHash) {
+        return jdbc.sql("""
+                        SELECT id, fund_id, created_by_account_id, expires_at, used_at, revoked_at
+                        FROM fund_invite WHERE token_hash = :tokenHash FOR UPDATE
+                        """)
+                .param("tokenHash", tokenHash)
+                .query((rs, i) -> new InviteRow(
+                        rs.getLong("id"),
+                        rs.getLong("fund_id"),
+                        rs.getLong("created_by_account_id"),
+                        rs.getTimestamp("expires_at").toInstant(),
+                        instantOrNull(rs.getTimestamp("used_at")),
+                        instantOrNull(rs.getTimestamp("revoked_at"))))
+                .optional();
+    }
+
+    public void markInviteUsed(long inviteId, long accountId, Instant now) {
+        jdbc.sql("UPDATE fund_invite SET used_at = :now, used_by_account_id = :accountId WHERE id = :id")
+                .param("id", inviteId)
+                .param("accountId", accountId)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    public List<InviteExport> invitesCreatedBy(long accountId) {
+        return jdbc.sql("""
+                        SELECT created_at, expires_at, used_at, revoked_at FROM fund_invite
+                        WHERE created_by_account_id = :accountId ORDER BY created_at
+                        """)
+                .param("accountId", accountId)
+                .query((rs, i) -> new InviteExport(
+                        rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("expires_at").toInstant(),
+                        instantOrNull(rs.getTimestamp("used_at")),
+                        instantOrNull(rs.getTimestamp("revoked_at"))))
+                .list();
+    }
+
+    /** Xóa link người này tạo; link người khác tạo mà người này đã dùng thì chỉ bỏ id của họ. */
+    public void deleteInvitesOf(long accountId) {
+        jdbc.sql("DELETE FROM fund_invite WHERE created_by_account_id = :accountId")
+                .param("accountId", accountId)
+                .update();
+        jdbc.sql("UPDATE fund_invite SET used_by_account_id = NULL WHERE used_by_account_id = :accountId")
+                .param("accountId", accountId)
+                .update();
+    }
+
+    private static Instant instantOrNull(Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toInstant();
     }
 }
